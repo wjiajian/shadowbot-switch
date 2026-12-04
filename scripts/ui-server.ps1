@@ -584,6 +584,14 @@ function Invoke-UiApi([string]$Path, $Request) {
         }
         '/api/ping' { return @{ ok = $true } }
         '/api/updates/check' { return Invoke-UiUpdateCheck $Request }
+        '/api/shadowbot/force-exit' {
+            if ($Request.confirmed -isnot [bool] -or !$Request.confirmed) { throw '请先确认强制退出风险。' }
+            $job = $script:Ui.Job
+            if ($job -and !$job.Done -and !$job.WaitControl.Waiting.WaitOne(0)) { throw '当前任务没有在等待影刀退出。' }
+            $directory = @(Get-ShadowBotDirectoryCandidates (Join-Path $script:Ui.State 'install.json') | Select-Object -First 1)[0]
+            if (!$directory -or $directory -ne $Request.directory) { throw '影刀安装目录未确认，请核对 Harness 页面显示的安装目录。' }
+            return Stop-ShadowBotForSwitch $directory
+        }
         '/api/state' { return Get-UiState $Request }
         '/api/run' { return Invoke-UiControl (ConvertTo-UiCommand $Request) }
         '/api/jobs/start' { return @{ id = Start-UiJob $Request } }
