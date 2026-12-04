@@ -32,15 +32,15 @@ export async function runLocalTerminal(launcher: string, cwd: string, command: s
       child.once('error', reject);
       child.once('close', resolve);
       child.stdin.on('error', error => {
-        if ((error as NodeJS.ErrnoException).code !== 'EPIPE') { stop(); reject(error); }
+        if (!['EPIPE', 'EOF'].includes((error as NodeJS.ErrnoException).code ?? '')) { stop(); reject(error); }
       });
       child.stdin.end(command ?? '', 'utf8');
     });
     signal.throwIfAborted();
-    if (timedOut) throw new UserError('本机 PowerShell 执行超时，已停止进程。');
-    const output = Buffer.concat(chunks).toString('utf8').trimEnd();
-    const text = [output, truncated ? '[输出已截断]' : '', `PowerShell 退出码：${exitCode}`].filter(Boolean).join('\n');
-    if (exitCode !== 0) throw new UserError(text);
+    const output = new TextDecoder().decode(Buffer.concat(chunks), { stream: truncated }).trimEnd();
+    const status = timedOut ? '本机 PowerShell 执行超时，已停止进程。' : `PowerShell 退出码：${exitCode}`;
+    const text = [output, truncated ? '[输出已截断]' : '', status].filter(Boolean).join('\n');
+    if (timedOut || exitCode !== 0) throw new UserError(text);
     return { content: [{ type: 'text' as const, text }], details: { exitCode, truncated } };
   } finally {
     clearTimeout(timer);

@@ -3,7 +3,7 @@ import type { AssistantMessage, Part, Session, UserMessage } from '@opencode-ai/
 import type { AdapterContext, HarnessRuns, Prompt, RunInput } from '../adapter.js';
 import { copilot, emptyTokens } from '../config.js';
 import { isRequestError, isUserError, RequestError, UserError, userMessage } from '../errors.js';
-import { Interactions } from '../interactions.js';
+import { Interactions, permissionMayAllow } from '../interactions.js';
 import type { HostTool } from '../mcp/hub.js';
 import { installationThinkingSetting, skills } from '../shadowbot.js';
 import { databaseBusy, failure, id, type Meta, type Store } from '../store.js';
@@ -237,7 +237,7 @@ class HostRuns<Model, Native> {
       if (terminalEnabled) mcp.delete(terminalName);
       const toolNames = [...mcp.keys(), ...hostToolNames(agent)].filter(policy.enabled);
       const hostTools = [skillTool(loadedSkills), questionTool({ interactions: this.interactions, interactionSession, reference: interactionTool, signal })];
-      if (terminalEnabled) {
+      if (terminalEnabled && permissionMayAllow(terminalName, ...policy.policies)) {
         hostTools.push(terminalTool(this.root, signal));
         toolNames.push(terminalName);
       }

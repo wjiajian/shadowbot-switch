@@ -97,6 +97,8 @@ $global:LASTEXITCODE = 0
     $chain = @{ node = $runner; go = $runner; npm = 'npm'; tools = $root; source = $mirror }
     $previous = $env:GOPROXY
     Build-Bridge $root $chain -SkipTests
+    $launcher = Join-Path $root 'dist/launcher.exe'
+    if ((Get-FileHash -LiteralPath $launcher).Hash -ne (Get-FileHash -LiteralPath (Join-Path $root 'dist/opencode.exe')).Hash) { throw 'Bundled launcher differs from the bridge executable.' }
     if ($env:GOPROXY -cne $previous -or (Get-Content -LiteralPath (Join-Path $root 'proxy') -Raw) -notmatch [regex]::Escape($mirror.goproxy)) { throw 'Go proxy was not scoped to the build.' }
     $chain.source = $offline
     $externalNpm = Join-Path $root 'npm-cache'

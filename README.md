@@ -188,7 +188,7 @@ Skill 的内容、增删和权限在下一轮对话生效。启用 Skill 不会�
 
 ### 本机终端（Pi）
 
-在配置页的设置中开启「本机终端」，下一轮 Pi 主会话即可调用 `local_terminal`。首次使用此功能需先退出影刀，然后运行 `.\switch.ps1 update pi --local-only` 更新运行时。默认关闭，应用可继承安装级设置或单独开启、关闭。对应 `shadowbot.json` 的布尔字段为 `localTerminal`，用 `settings save` 写入 `null` 可恢复继承。
+首次使用时，先退出影刀，执行 `.\switch.ps1 update pi --local-only` 更新运行时，再到配置页的设置中开启「本机终端」。重新打开影刀后，Pi 主会话即可调用 `local_terminal`。默认关闭，应用可继承安装级设置或单独开启、关闭。对应 `shadowbot.json` 的布尔字段为 `localTerminal`，用 `settings save` 写入 `null` 可恢复继承。
 
 每次调用在当前应用目录启动一个新的非交互 PowerShell 7，使用 Windows 登录用户的环境和 PATH。确认窗口显示命令和目录。选择「允许一次」仅授权本次调用；会话内的持续授权限于同目录下完全相同的命令。停止会话或执行超过 120 秒会终止本次进程树。
 

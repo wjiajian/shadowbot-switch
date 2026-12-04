@@ -1,6 +1,6 @@
 import { appConfigFiles, appSkillDirectories } from './config-paths.js';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { loadSkillsFromDir } from './skills.js';
 import type { Skill } from './skills.js';
 import type { Config } from '@opencode-ai/sdk/v2';
@@ -47,7 +47,9 @@ export function mergeUserSettings(current: UserSettings, file: UserSettings): Us
 export function settingsFromFiles(paths: string[], current: UserSettings = {}, application = false): UserSettings {
   for (const path of paths) {
     if (!existsSync(path)) continue;
-    const file = validateUserSettings(readJson(path), path);
+    const raw = readJson(path);
+    if (application && basename(dirname(path)) === '.pi' && object(raw)) delete raw.localTerminal;
+    const file = validateUserSettings(raw, path);
     if (application) delete file.thinkingCommand;
     current = mergeUserSettings(current, file);
   }

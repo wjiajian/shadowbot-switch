@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"os"
 	"os/exec"
@@ -9,6 +10,9 @@ import (
 
 	"golang.org/x/sys/windows"
 )
+
+//go:embed local_terminal.ps1
+var terminalDriver string
 
 func localTerminal(probe bool) (int, error) {
 	var token windows.Token
@@ -43,16 +47,7 @@ func localTerminal(probe bool) (int, error) {
 		return 1, fmt.Errorf("Windows 登录用户的 PATH 中找不到 pwsh.exe，请安装 PowerShell 7 并检查 PATH")
 	}
 	// Read the exact approved script through stdin, outside Windows argv quoting and length limits.
-	script := `[Console]::InputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-$PSStyle.OutputRendering = 'PlainText'
-try {
-    $source = [Console]::In.ReadToEnd()
-    $checkExit = 'if (!$?) { if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1 }'
-    & ([ScriptBlock]::Create($source + [Environment]::NewLine + $checkExit))
-} catch {
-    [Console]::Error.WriteLine($_)
-    exit 1
-}`
+	script := terminalDriver
 	if probe {
 		script = "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); (Get-Process -Id $PID).Path; $PSVersionTable.PSVersion.ToString()"
 	}

@@ -1523,7 +1523,7 @@ function settingsView() {
   return [info, data.warnings.map(w => problemBlock(w)), box.conflict && [problemBlock('文件已被其他程序修改。'),
     h('div', { class: 'actions' }, button('重新加载（丢弃我的修改）', 'btn-secondary', reset),
       button('仍然保存', 'btn-danger', () => save(true), { disabled: writeDisabled() || invalid.includes(true) || overflow }))],
-    segmented('local-terminal', '本机终端', [...(state.scope ? [[null, '继承']] : []), [true, '开启'], [false, '关闭']],
+    segmented('local-terminal', '本机终端', [...(state.scope ? [[null, `继承（${data.inherited?.localTerminal ? '开启' : '关闭'}）`]] : []), [true, '开启'], [false, '关闭']],
       state.scope ? form.localTerminal : form.localTerminal === true, value => { form.localTerminal = value; dirty(); }, writeDisabled() || !data.terminalSupported),
     h('p', null, data.terminalSupported ? `当前${data.effective.localTerminal ? '开启' : '关闭'}。Pi 主会话执行本机 PowerShell 命令前会请求授权。` : '需要支持本机终端的 Pi 运行时。'),
     segmented('default-permission', '默认工具授权', [['', state.scope ? '未设置（继承）' : '未设置（询问）'], ...PERMISSIONS], form.defaultAction,

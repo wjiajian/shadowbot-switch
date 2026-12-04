@@ -106,14 +106,15 @@ export function showSettings(home: string, app: string | undefined, supported: b
     const value: UserSettings = parseSettings(path, bytes);
     const installation = app ? settingsFromFiles([join(agent, 'shadowbot.json')]) : value;
     const localFiles = appConfigFiles(app, 'shadowbot.json');
-    const local = app ? mergeUserSettings(settingsFromFiles(localFiles.slice(0, -1)), value) : {};
+    const local = app ? mergeUserSettings(settingsFromFiles(localFiles.slice(0, -1), {}, true), value) : {};
     const effective = mergeUserSettings(installation, local);
     const enabled = installation.thinkingCommand !== false;
     return { ...base, sha256, error: null, thinking: { supported, hostOverride, menuEnabled: enabled && supported && !hostOverride },
       applicationPatterns: Object.keys(local.mcpPermission ?? {}),
       file: { mcpPermission: permissionList(value), thinkingCommand: value.thinkingCommand ?? null, localTerminal: value.localTerminal ?? null,
         otherKeys: Object.keys(value).filter(k => !['thinkingCommand', 'mcpPermission', 'localTerminal'].includes(k)) },
-      inherited: app ? { mcpPermission: permissionList(installation), thinkingCommand: installation.thinkingCommand ?? null } : null,
+      inherited: app ? { mcpPermission: permissionList(installation), thinkingCommand: installation.thinkingCommand ?? null,
+        localTerminal: installation.localTerminal === true } : null,
       effective: { mcpPermission: permissionList(effective), thinkingCommand: enabled, localTerminal: effective.localTerminal === true }, warnings: appThinkingWarnings(app) };
   } catch (error) { return { ...base, sha256, file: null, inherited: null, effective: null, error: (error as Error).message, warnings: [] }; }
 }

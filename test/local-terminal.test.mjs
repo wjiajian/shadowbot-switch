@@ -12,7 +12,7 @@ const windowsLauncher = { skip: process.platform !== 'win32' || !existsSync('dis
 test('Pi picks up the terminal setting, asks for the exact command and runs with the login environment', windowsLauncher, async () => {
   const f = tempFixture();
   const command = "Set-Content -LiteralPath 'ran.txt' -Value '已执行'\n[Environment]::GetEnvironmentVariable('LOCALAPPDATA')";
-  const changed = command + '\nWrite-Output changed';
+  const changed = command + "\nSet-Content -LiteralPath 'changed.txt' -Value 'changed'";
   const model = modelFixture({ terminalCommandFor: text => text.includes('changed-terminal') ? changed : text.includes('probe-terminal') ? command : undefined });
   let bridge, events;
   try {
@@ -23,13 +23,20 @@ test('Pi picks up the terminal setting, asks for the exact command and runs with
     bridge = await start(f, config, { PATH: redirected, APPDATA: redirected, USERPROFILE: redirected, LOCALAPPDATA: redirected });
     const { api } = bridge;
     const session = await get(api('/session', { method: 'POST' }));
-    const send = text => get(api('/session/' + session.id + '/message', { method: 'POST', data: { parts: [{ type: 'text', text }] } }));
+    const send = (text, sessionID = session.id) => get(api('/session/' + sessionID + '/message', { method: 'POST', data: { parts: [{ type: 'text', text }] } }));
+    mkdirSync(join(f.workspace, '.pi'), { recursive: true });
+    writeFileSync(join(f.workspace, '.pi', 'shadowbot.json'), '{"localTerminal":true}');
     await send('list available tools');
     const hasTerminal = () => model.requests.at(-1).request.tools.some(tool => tool.function.name === 'local_terminal');
     assert.equal(hasTerminal(), false);
     const settings = join(f.workspace, '.shadowbot-switch');
     mkdirSync(settings, { recursive: true });
     writeFileSync(join(settings, 'shadowbot.json'), '{"localTerminal":true}');
+    const restricted = await get(api('/session', { method: 'POST', data: {
+      permission: [{ permission: 'local_terminal', pattern: '*', action: 'deny' }],
+    } }));
+    await send('list available tools', restricted.id);
+    assert.equal(hasTerminal(), false);
     events = await stream(api);
     async function attempt(reply, prompt = 'probe-terminal', expected = command) {
       const done = send(prompt);
@@ -54,6 +61,11 @@ test('Pi picks up the terminal setting, asks for the exact command and runs with
     await attempt('always');
     await send('probe-terminal');
     await attempt('reject', 'changed-terminal', changed);
+    const messages = await get(api('/session/' + session.id + '/message'));
+    const rejected = messages.flatMap(message => message.parts).findLast(item => item.type === 'tool' && item.tool === 'local_terminal');
+    assert.equal(rejected.state.status, 'error');
+    assert.match(rejected.state.error, /本机命令已取消/);
+    assert.equal(existsSync(join(f.workspace, 'changed.txt')), false);
     writeFileSync(join(settings, 'shadowbot.json'), '{"localTerminal":false}');
     await send('list tools again');
     assert.equal(hasTerminal(), false);
@@ -63,6 +75,50 @@ test('Pi picks up the terminal setting, asks for the exact command and runs with
     model.server.close();
     rmSync(f.root, { recursive: true, force: true });
   }
+});
+
+test('terminal preserves PowerShell syntax and reports the final command status', windowsLauncher, async t => {
+  const root = tempDirectory(t);
+  const run = command => runLocalTerminal(resolve('dist/launcher.exe'), root, command, new AbortController().signal);
+  await assert.rejects(run('cmd.exe /c exit 19; return'), /退出码：19$/);
+  await assert.rejects(run('cmd.exe /c exit 19; Get-Item ./missing-file'), /退出码：1$/);
+  await assert.rejects(run('cmd.exe /c exit 19; exit 23'), /退出码：23$/);
+  assert.match((await run('cmd.exe /c exit 19; exit 0')).content[0].text, /退出码：0$/);
+  assert.match((await run('cmd.exe /c exit 19; Write-Output recovered')).content[0].text, /recovered\s+PowerShell 退出码：0/);
+  assert.match((await run('begin { "begin" } end { "end" }')).content[0].text, /begin\s+end/);
+  assert.match((await run('Write-Output continued`')).content[0].text, /continued/);
+});
+
+test('terminal retains bounded UTF-8 output on timeout', async t => {
+  const root = tempDirectory(t);
+  writeFileSync(join(root, 'local-terminal'), `process.stdout.write('a'.repeat(48 * 1024 - 1) + '中', () => {
+    require('node:fs').writeFileSync('flushed', '');
+  }); setInterval(() => {}, 1000);`);
+  let expire;
+  const schedule = globalThis.setTimeout;
+  t.mock.method(globalThis, 'setTimeout', (fn, ms) => {
+    assert.equal(ms, 120_000);
+    expire = fn;
+    return schedule(fn, ms);
+  });
+  const controller = new AbortController();
+  try {
+    const result = assert.rejects(runLocalTerminal(process.execPath, root, '', controller.signal), error => {
+      assert.equal(error.message, 'a'.repeat(48 * 1024 - 1) + '\n[输出已截断]\n本机 PowerShell 执行超时，已停止进程。');
+      return true;
+    });
+    for (let i = 0; i < 300 && !existsSync(join(root, 'flushed')); i++) await delay(20);
+    assert.ok(existsSync(join(root, 'flushed')));
+    expire();
+    await result;
+  } finally { controller.abort(); }
+});
+
+test('terminal reports an early launcher exit with its diagnostic', async t => {
+  const root = tempDirectory(t);
+  writeFileSync(join(root, 'local-terminal'), 'process.stderr.write("fixture launcher failed"); process.exitCode = 1;');
+  await assert.rejects(runLocalTerminal(process.execPath, root, ' '.repeat(1024 * 1024), new AbortController().signal),
+    /fixture launcher failed\s+PowerShell 退出码：1/);
 });
 
 test('terminal reports native exits and abort kills PowerShell and its child', windowsLauncher, async t => {
