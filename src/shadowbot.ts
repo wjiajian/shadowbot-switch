@@ -11,10 +11,11 @@ import { officialSkillDirectories } from './host-skills.js';
 import type { SkillSources } from './host-skills.js';
 import { UserError } from './errors.js';
 
-export type UserSettings = { thinkingCommand?: boolean; enabledSkills?: string[]; disabledSkills?: string[]; mcpPermission?: Record<string, 'allow' | 'ask' | 'deny'> };
+export type UserSettings = { thinkingCommand?: boolean; localTerminal?: boolean; enabledSkills?: string[]; disabledSkills?: string[]; mcpPermission?: Record<string, 'allow' | 'ask' | 'deny'> };
 
 export function validateUserSettings(input: unknown, path: string): UserSettings {
   if (!object(input)) throw new UserError(`${path} 必须是 JSON 对象。`);
+  if (input.localTerminal !== undefined && typeof input.localTerminal !== 'boolean') throw new UserError(`${path}：localTerminal 必须是 true 或 false。`);
   if (input.thinkingCommand !== undefined && typeof input.thinkingCommand !== 'boolean') throw new UserError(`${path}：thinkingCommand 必须是 true 或 false。`);
   for (const key of ['enabledSkills', 'disabledSkills']) {
     if (input[key] !== undefined && (!Array.isArray(input[key]) || input[key].some(name => typeof name !== 'string'))) {

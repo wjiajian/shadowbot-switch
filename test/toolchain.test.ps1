@@ -86,6 +86,11 @@ try {
     $runner = Join-Path $root 'fixture.ps1'
     Set-Content -LiteralPath $runner -Value @'
 $args -join '|' | Add-Content -LiteralPath (Join-Path $PSScriptRoot 'args')
+if ($args[0] -eq 'build') {
+    $output = $args[[array]::IndexOf($args, '-o') + 1]
+    New-Item -ItemType Directory -Path (Split-Path $output) -Force | Out-Null
+    Set-Content -LiteralPath $output -Value 'fixture launcher'
+}
 "$env:GOPROXY|$env:GONOPROXY|$env:GOMODCACHE" | Add-Content -LiteralPath (Join-Path $PSScriptRoot 'proxy')
 $global:LASTEXITCODE = 0
 '@
