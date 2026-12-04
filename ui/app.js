@@ -753,7 +753,7 @@ function taskSection() {
       steps.length ? h('ol', { class: 'steps' }, steps) : null,
       running && job.waiting ? h('div', { class: 'notice', role: 'status' },
         icon('warning', 20, null, 'warn'),
-        h('span', { class: 'strong' }, '请保存工作，从托盘退出影刀'),
+        h('span', { class: 'strong' }, '请妥善保存工作后结束下列影刀相关进程。'),
         h('span', { class: 'muted push' }, '剩余 ', h('span', { 'data-clock': 'remaining' }, clock(job.waitSeconds - (Date.now() - job.waitStartedAt) / 1000)))) : null,
       failed ? problemBlock(job.stopped ? '已停止等待，没有切换。' : (last || '任务没有完成，原因见下方日志。').trim().replace(/^ShadowBot Switch：/, '')) : null,
       job.pollError ? problemBlock(job.pollError) : null,
@@ -780,10 +780,30 @@ function shadowbotSection() {
     version = [h('span', null, info.version), belowMinimum(info.version) ? h('span', { class: 'warn' }, `低于 ${MIN_SHADOWBOT}，可能不兼容`) : null];
   } else version = h('span', { class: 'muted' }, info.directory ? '这个目录里没有 ShadowBot.exe' : '—');
   return h('section', { class: 'facts', 'aria-labelledby': 'host-title' },
-    h('h2', { id: 'host-title' }, '影刀'),
+    h('div', { class: 'task-head' },
+      h('h2', { id: 'host-title' }, '影刀'),
+      button(isBusy('force-exit') ? '正在退出…' : '强制退出影刀', 'btn-secondary push', confirmShadowBotExit,
+        { disabled: !info.directory || isBusy('force-exit') || (jobRunning() && !state.job.waiting) })),
     h('div', null,
       h('div', { class: 'fact' }, h('span', { class: 'fact-label' }, '安装目录'), directory),
       h('div', { class: 'fact' }, h('span', { class: 'fact-label' }, '版本'), version)));
+}
+
+function confirmShadowBotExit() {
+  const directory = state.base.shadowbot.directory;
+  const dialog = openDialog('强制退出影刀？', 'force-exit-title',
+    h('p', null, '正在运行的影刀流程会中断，未保存的编辑和对话可能丢失。'),
+    h('div', { class: 'dialog-foot' }, button('取消', 'btn-secondary', () => dialog.close()),
+      h('button', { type: 'submit', class: 'btn btn-danger' }, '确认强制退出')),
+    () => {
+      dialog.close();
+      withBusy('force-exit', async () => {
+        try {
+          const result = await api('/api/shadowbot/force-exit', { confirmed: true, directory });
+          toast(result.message);
+        } catch (error) { toast(error.message, 'error'); }
+      });
+    });
 }
 
 function confirmUninstall() {
